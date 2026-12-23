@@ -1313,7 +1313,7 @@ module.exports = QRRSBlock;
 return{QR:req('index'),EC:req('QRErrorCorrectLevel')}})();
 const $=id=>document.getElementById(id),c=$('c'),g=c.getContext('2d'),v=$('v');
 let lite=false,slow=0,hud='',W,H,F,state='menu',cam=false,yaw=0,pit=0,base=null,dyaw=0,dpit=0,gy={y:0,p:0},last=0;
-let P,foes=[],shots=[],fx=[],picks=[],wave,score,firing=false,cool=0,reloadT=0,recoil=0,hurt=0,msg='',msgT=0,spawnQ=0,spawnT=0;
+let P,foes=[],shots=[],fx=[],picks=[],wave,score,firing=false,cool=0,reloadT=0,relDur=1,throwT=0,recoil=0,hurt=0,msg='',msgT=0,spawnQ=0,spawnT=0;
 const GUNS=[{n:'PISTOL',dmg:23,rate:.25,mag:12,rel:1.1,col:'#3ff',pel:1,sp:0,snd:700}];
 let sup=[],supT=0;
 const UPS=[['+25% damage',()=>P.dmg*=1.25],['Faster fire',()=>P.rate*=.85],['Bigger magazine',()=>P.mag*=1.3],
@@ -1397,7 +1397,7 @@ async function begin(useCam){
  try{await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape')}catch(e){}
  reset()}
 function reset(){duel=false;P={hp:500,max:500,sh:0,dmg:1,rate:1,mag:1,rel:1,nades:1,res:24,gun:0,ammo:[12]};
- foes=[];shots=[];fx=[];picks=[];sup=[];supT=2;dirs=[];mark=0;wave=0;score=0;base=null;dyaw=dpit=0;cool=reloadT=0;state='play';show('');next()}
+ foes=[];shots=[];fx=[];picks=[];sup=[];supT=2;dirs=[];mark=0;wave=0;score=0;base=null;dyaw=dpit=0;cool=reloadT=throwT=0;state='play';show('');next()}
 function say(t){msg=t;msgT=2}
 function next(){wave++;spawnQ=Math.min(6,1+wave);spawnT=1;say(wave%5?'WAVE '+wave:'BOSS WAVE '+wave)}
 function spawn(boss){const t=boss?3:Math.random()<Math.min(.35,wave*.05)?1:Math.random()<Math.min(.25,wave*.04)?2:0;
@@ -1415,9 +1415,24 @@ function shoot(){const G=GUNS[P.gun];if(reloadT>0||cool>0)return;if(P.ammo[P.gun
 function damage(f,n){if(f.hp<=0)return;f.hp-=n;f.flash=.1;{const q=project(f);if(q)marker(n,q.x,q.y)}beep(180,.05,'sawtooth',.05);
  if(f.hp<=0){score+=[100,150,250,2000][f.t];const q=project(f);if(q)for(let i=0;i<(lite?5:10);i++)fx.push({x:q.x,y:q.y,vx:(Math.random()-.5)*400,vy:(Math.random()-.5)*400,t:.6});
   beep(120,.3,'sawtooth',.12);const luck=Math.random(),drp=luck<.025?'❤️':luck<.092?'🛡️':luck<.158?'💣':0;if(drp)picks.push({k:drp,y:f.y,p:f.p,d:4,t:8,o:0})}}
-function reload(){const m=Math.round(GUNS[P.gun].mag*P.mag);if(reloadT>0||P.ammo[P.gun]>=m)return;if(P.res<=0){if(msgT<=0){say('NO BULLETS! Find ammo around you');beep(150,.1)}return}reloadT=GUNS[P.gun].rel*P.rel;SFX.reload(reloadT)}
-function nade(){if(duel){if(nadeCd>0||P.nades<=0)return;nadeCd=3;P.nades--;beep(90,.6,'sawtooth',.2);fx.push({boom:1,t:.5});for(const q of seen(.9))if(q.n>.01)strike(q.id,50);return}if(P.nades<=0)return say('No grenades');P.nades--;beep(90,.6,'sawtooth',.2);buzz([60,40,90]);
- fx.push({boom:1,t:.5});for(const f of foes)if(project(f))damage(f,120*P.dmg)}
+function reload(){const m=Math.round(GUNS[P.gun].mag*P.mag);if(reloadT>0||P.ammo[P.gun]>=m)return;if(P.res<=0){if(msgT<=0){say('NO BULLETS! Find ammo around you');beep(150,.1)}return}reloadT=relDur=GUNS[P.gun].rel*P.rel;SFX.reload(reloadT)}
+function nade(){if(throwT>0||(duel&&(nadeCd>0||dead>0)))return;if(P.nades<=0)return say('No grenades');if(duel)nadeCd=3;P.nades--;throwT=.85;noise(.25,.2,1200,'bandpass',.25)}
+function explode(){noise(.9,.8,700);tone(130,30,.7,.45,'triangle');buzz([60,40,90]);fx.push({boom:1,t:.5});
+ for(let i=0;i<(lite?8:18);i++)fx.push({x:W/2,y:H/2,vx:(Math.random()-.5)*900,vy:(Math.random()-.6)*700,t:.55});
+ if(duel){for(const q of seen(.9))if(q.n>.01)strike(q.id,50)}else for(const f of foes)if(project(f))damage(f,120*P.dmg)}
+// ---- Grenade throw: arm swings up, lets go, grenade arcs into the scene ----
+function grenade(x,y,r,spin){g.save();g.translate(x,y);g.rotate(spin);g.lineWidth=Math.max(1,r*.09);g.strokeStyle='#10180c';
+ g.fillStyle='#4d6b34';g.beginPath();g.ellipse(0,0,r*.82,r,0,0,7);g.fill();g.stroke();g.fillStyle='#ffffff33';g.beginPath();g.ellipse(-r*.3,-r*.35,r*.18,r*.3,.5,0,7);g.fill();
+ g.beginPath();for(const k of[-.35,.3]){g.moveTo(-r*.76,r*k);g.lineTo(r*.76,r*k)}g.moveTo(0,-r*.95);g.lineTo(0,r*.95);g.stroke();
+ g.fillStyle='#9aa3ad';g.fillRect(-r*.3,-r*1.25,r*.6,r*.35);g.fillRect(r*.15,-r*1.25,r*.75,r*.16);g.strokeStyle='#d8dde3';g.beginPath();g.arc(-r*.45,-r*1.15,r*.22,0,7);g.stroke();g.restore()}
+const mix=(a,b,t)=>a+(b-a)*t,ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
+function throwing(){if(throwT<=0)return;const p=1-throwT/.85,R=H*.085;
+ const up=ease(p/.3),swing=ease((p-.3)/.18),down=ease((p-.5)/.3);
+ const hx=mix(mix(W*.16,W*.2,up),W*.36,swing)-down*W*.14,hy=mix(mix(H*1.2,H*.62,up),H*.5,swing)+down*H*.75;
+ const arm=(w,c)=>{g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(hx-W*.13,hy+H*.55);g.lineTo(hx,hy+R*.6);g.stroke()};
+ arm(R*1.5,'#1c2740');g.fillStyle='#b97a57';g.strokeStyle='#5e3423';g.lineWidth=2;g.beginPath();g.ellipse(hx,hy+R*.45,R*.95,R*.8,-.4,0,7);g.fill();g.stroke();
+ if(p<.45){grenade(hx+R*.15,hy-R*.2,R,-.3+swing*.8);for(let i=0;i<3;i++){g.strokeStyle='#b97a57';g.lineWidth=R*.34;g.beginPath();g.moveTo(hx-R*.75,hy+R*(.55-i*.32));g.quadraticCurveTo(hx,hy+R*(.75-i*.3),hx+R*.6,hy+R*(.25-i*.3));g.stroke()}}
+ else{const t=(p-.45)/.55;grenade(mix(W*.36,W/2,t),mix(H*.48,H*.52,t)-Math.sin(t*3.14)*H*.22,mix(R,R*.25,t),t*11)}}
 // Ammo and grenades lie around the player: aim the crosshair at one to pick it up
 function drop(k){const side=Math.random()<.5?-1:1;sup.push({k,y:yaw+side*(.5+Math.random()*2.6),p:(Math.random()-.6)*.5,d:4,t:0})}
 function supplies(dt){const have=k=>sup.filter(o=>o.k==k).length;
@@ -1439,6 +1454,7 @@ function upgrade(){SFX.win();state='up';firing=false;score+=wave*200;$('cards').
 function update(dt){
  yaw=(base?gy.y-base.y:0)+dyaw;pit=(base?gy.p:0)+dpit;
  cool-=dt;msgT-=dt;hurt-=dt;mark-=dt;for(const d of dirs)d.t-=dt;dirs=dirs.filter(d=>d.t>0);recoil=Math.max(0,recoil-dt*8);
+ if(throwT>0&&(throwT-=dt)<=0)explode();
  if(reloadT>0&&(reloadT-=dt)<=0){const n=Math.min(P.res,Math.round(GUNS[0].mag*P.mag)-P.ammo[0]);P.ammo[0]+=n;P.res-=n}
  supplies(dt);
  nadeCd-=dt;if(dead>0)dead-=dt;if(firing&&!(duel&&dead>0))shoot();
@@ -1463,7 +1479,12 @@ function drone(f,q){const s=q.s,d=s*1.55;g.drawImage(sprite(f.t,f.flash>0),q.x-d
  g.fillStyle='#0009';g.fillRect(q.x-s/2,q.y-s*.66,s,5);g.fillStyle=['#ff3d77','#ffd226','#5dff8a','#c56bff'][f.t];g.fillRect(q.x-s/2,q.y-s*.66,s*f.hp/f.max,5)}
 // ---- First-person pistol: a small 3D model aimed into the scene, projected every frame ----
 let GM;
-function pose(k){const rl=reloadT>0?1:0,O=[.08+rl*.015,.088+rl*.045-k*.006,.34-k*.025],T=[0,.028-k*.12-rl*.22,1.3];
+const relP=()=>reloadT>0?Math.max(0,Math.min(1,1-reloadT/relDur)):0;
+function magazine(dv,du){const dw=-dv*.32,pts=[[.004,.05],[.04,.05],[.018,.146],[-.02,.142]].map(([w,v])=>[w+dw,v+dv]);
+ solid(pts.map(([w,v])=>GM.P3(du-.012,v,w)),pts.map(([w,v])=>GM.P3(du+.012,v,w)),[112,120,132]);
+ solid([[.022,.144],[-.026,.14],[-.028,.156],[.022,.16]].map(([w,v])=>GM.P3(du-.018,v+dv,w+dw)),[[.022,.144],[-.026,.14],[-.028,.156],[.022,.16]].map(([w,v])=>GM.P3(du+.018,v+dv,w+dw)),[40,44,52]);
+ line3([[du,.052+dv,.022+dw],[du,.052+dv,.008+dw]],.008,'#e7b74a')}
+function pose(k){const pr=relP(),rl=reloadT>0?ease(Math.min(pr/.16,(1-pr)/.14)):0,O=[.08+rl*.022,.088-rl*.092-k*.006,.34+rl*.08-k*.025],T=[-rl*.02,.028-k*.12-rl*.18,1.3];
  const nz=a=>{const l=Math.hypot(...a);return a.map(n=>n/l)},A=nz(T.map((n,i)=>n-O[i])),R=nz([A[2],0,-A[0]]),
  D=[A[1]*R[2]-A[2]*R[1],A[2]*R[0]-A[0]*R[2],A[0]*R[1]-A[1]*R[0]],f=H*1.25;
  const P3=(u,v,w)=>[0,1,2].map(i=>O[i]+R[i]*u+D[i]*v+A[i]*w),P2=p=>[W/2+f*p[0]/p[2],H/2+f*p[1]/p[2]];return GM={P3,P2,f}}
@@ -1485,9 +1506,11 @@ function line3(list,width,col){g.strokeStyle=col;g.lineCap='round';g.lineJoin='r
  for(let i=1;i<list.length;i++){const a=GM.P3(...list[i-1]),b=GM.P3(...list[i]);g.lineWidth=GM.f*width/((a[2]+b[2])/2);g.beginPath();g.moveTo(...GM.P2(a));g.lineTo(...GM.P2(b));g.stroke()}}
 const limb=(list,width)=>{line3(list,width*1.12,'#5e3423');line3(list,width,'#b97a57');line3(list.map(([u,v,w])=>[u-width*.08,v-width*.16,w]),width*.45,'#d29a74')};
 function muzzle(){const m=pose(recoil);return m.P2(m.P3(0,0,.215))}
-function pistol(k){pose(k);const back=k*.032;
+function pistol(k){pose(k);const pr=relP(),back=k*.032+(pr>.8?Math.sin((pr-.8)/.2*3.14)*.045:0);
  // fingers wrapped round the front of the grip
  for(let i=0;i<3;i++)limb([[.036,.062+i*.022,.036-i*.008],[.006,.064+i*.023,.082-i*.008],[-.03,.058+i*.023,.056-i*.008]],.021);
+ if(pr>.14&&pr<.44){const t=(pr-.14)/.3;magazine(t*t*.34,-t*.03)}   // old magazine falls
+ if(pr>.44&&pr<.76)magazine((1-ease((pr-.44)/.32))*.2,-(1-ease((pr-.44)/.32))*.06);
  alongU([[-.006,.036],[.052,.036],[.022,.14],[-.042,.134]],.019,[34,38,46]);            // grip
  line3([[0,.04,.092],[0,.068,.096],[0,.071,.056],[0,.064,.046]],.007,'#232830');        // trigger guard
  line3([[0,.038,.066],[0,.058,.062]],.006,'#9aa3ad');                                   // trigger
@@ -1503,6 +1526,8 @@ function pistol(k){pose(k);const back=k*.032;
  // hand, thumb and forearm
  limb([[.075,.19,-.075],[.04,.1,-.012]],.062);line3([[.13,.3,-.13],[.072,.185,-.072]],.085,'#1c2740');
  limb([[.028,.06,0],[.008,.034,-.012],[-.028,.028,.012],[-.03,.022,.062]],.022);
+ if(pr>.44&&pr<.84){const t=1-ease((pr-.44)/.32),dv=t*.2+(pr>.76?Math.sin((pr-.76)/.08*3.14)*.012:0),du=-t*.06,z=-dv*.32; // other hand pushes it in
+  line3([[du-.2,.34+dv,-.1],[du-.07,.205+dv,-.03+z]],.075,'#1c2740');limb([[du-.072,.2+dv,-.03+z],[du-.022,.17+dv,-.012+z]],.045);limb([[du-.022,.17+dv,-.012+z],[du+.018,.168+dv,.002+z]],.024)}
  if(k>.55){const[x,y]=GM.P2(GM.P3(0,0,.225)),r=H*.09,f=g.createRadialGradient(x,y,1,x,y,r);f.addColorStop(0,'#fff');f.addColorStop(.35,'#ffc93c');f.addColorStop(1,'#ff6a0000');
   g.fillStyle=f;g.beginPath();for(let i=0;i<14;i++){const q=i%2?r*.3:r,t=i/14*6.283+k*5;g.lineTo(x+Math.cos(t)*q,y+Math.sin(t)*q*.8)}g.fill()}}
 // ---- Sound effects, all generated by the phone (no audio files) ----
@@ -1536,7 +1561,7 @@ function draw(){if(v.dataset.on!=''+cam)v.style.display=(v.dataset.on=''+cam)=='
  for(const b of picks){const q=project(b);if(!q)continue;if(b.bolt){g.fillStyle='#f55';g.beginPath();g.arc(q.x,q.y+(H*.4)/(b.d+1),F*.06/b.d+3,0,7);g.fill();}else text(b.k,q.x,q.y,34,'center')}
  const G=GUNS[P.gun];
  for(const s of shots){g.strokeStyle=s.col;g.lineWidth=4;g.beginPath();g.moveTo(...muzzle());g.lineTo(s.x,s.y);g.stroke();}
- pistol(recoil);
+ pistol(recoil);throwing();
  for(const e of fx){if(e.boom){g.fillStyle=`rgba(255,160,40,${e.t})`;g.fillRect(0,0,W,H)}else if(e.txt)text(e.txt,e.x,e.y-20,18,'center','#ff4');else{g.fillStyle='#fd6';g.fillRect(e.x,e.y,5,5)}}
  g.strokeStyle=G.col;g.lineWidth=2;g.beginPath();g.arc(W/2,H/2,14+recoil*8,0,7);g.moveTo(W/2-24,H/2);g.lineTo(W/2-8,H/2);g.moveTo(W/2+8,H/2);g.lineTo(W/2+24,H/2);g.stroke();
  if(hurt>0){g.fillStyle=`rgba(255,0,40,${hurt})`;g.fillRect(0,0,W,H)}
